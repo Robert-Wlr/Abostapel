@@ -11,7 +11,7 @@ Alle Abos und ihre Kosten auf einen Blick. Läuft als Web-App auf Handy und Rech
 
 ## Dropbox einrichten (einmalig)
 
-1. https://www.dropbox.com/developers/apps öffnen und die vorhandene App von NotiQ wählen.
+1. https://www.dropbox.com/developers/apps öffnen und die App für Abostapel wählen. Unter **Permissions** müssen `files.content.read` und `files.content.write` angehakt sein.
 2. Unter **Settings → OAuth 2 → Redirect URIs** `https://robert-wlr.github.io/Abostapel/` eintragen und mit **Add** bestätigen.
 3. In Abostapel auf das Zahnrad tippen und **Mit Dropbox verbinden** wählen.
 
