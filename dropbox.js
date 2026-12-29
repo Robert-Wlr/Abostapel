@@ -14,7 +14,9 @@ const Cloud = (() => {
 
   const render = () => {
     $('cloud-text').textContent = !st ? (error || 'Einmal anmelden. Danach wird jede Änderung automatisch gesichert und auf deinen anderen Geräten geladen.')
-      : busy ? 'Wird abgeglichen …' : error ? error : st.dirty ? 'Änderungen sind noch nicht gesichert.' : st.last ? 'Gesichert ' + time(st.last) + '.' : 'Verbunden.';
+      : (busy ? 'Wird gesichert …' : error ? error : st.dirty ? 'Die letzte Änderung wird gleich gesichert.' : 'Neue Einträge und Änderungen werden automatisch gesichert.');
+    $('cloud-last').textContent = st ? 'Letzte Sicherung: ' + (st.last ? time(st.last) : 'noch keine') : '';
+    $('cloud-last').hidden = !st;
     $('cloud-text').classList.toggle('error', !!error && !busy);
     $('cloud-connect').hidden = !!st && !needLogin;
     $('cloud-connect').textContent = needLogin ? 'Neu anmelden' : 'Mit Dropbox verbinden';
@@ -93,9 +95,9 @@ const Cloud = (() => {
     save();
     return true;
   };
-  const takeRemote = (list, rev) => {
+  const takeRemote = (list, m) => {
     if (!commit(list, true)) throw new Error('voll');
-    Object.assign(st, { rev, dirty: false, last: Date.now() });
+    Object.assign(st, { rev: m.rev, dirty: false, last: Date.parse(m.server_modified) || Date.now() });
     save();
     if (!draft) renderHome();
   };
@@ -104,20 +106,20 @@ const Cloud = (() => {
     const m = await meta();
     if (!st) return;
     if (!m) { if (items.length || st.rev) await upload(''); return; }
-    if (m.rev === st.rev) { if (st.dirty && !await upload(st.rev)) again = true; else if (st) { st.last = Date.now(); save(); } return; }
+    if (m.rev === st.rev) { if (st.dirty && !await upload(st.rev)) again = true; return; }
     const before = changes, list = await download();
     if (!st) return;
     const same = JSON.stringify(list) === JSON.stringify(cleanList(items));
     if ((!st.dirty && changes === before) || !items.length && !st.rev || same) {
       const news = !same;
-      takeRemote(list, m.rev);
+      takeRemote(list, m);
       if (news && !draft) message(count(list.length) + ' aus Dropbox geladen.');
       return;
     }
     // Beide Seiten geändert: nie still überschreiben. Das Formular wird nicht unterbrochen, die Frage kommt danach.
     if (draft || document.querySelector('dialog[open]:not(#settings)')) { error = 'Dropbox hat einen anderen Stand als dieses Gerät.'; return; }
     ask('Welcher Stand soll gelten?', 'Dieses Gerät: ' + count(items.length) + '\nDropbox: ' + count(list.length) + ', geändert ' + time(Date.parse(m.server_modified)) + '\n\nDer andere Stand wird ersetzt.',
-      'Stand aus Dropbox laden', () => { if (st) { takeRemote(list, m.rev); error = ''; render(); message(count(list.length) + ' aus Dropbox geladen.'); } },
+      'Stand aus Dropbox laden', () => { if (st) { takeRemote(list, m); error = ''; render(); message(count(list.length) + ' aus Dropbox geladen.'); } },
       { other: 'Stand dieses Geräts behalten', otherAction: () => { if (st) { Object.assign(st, { rev: m.rev, dirty: true }); save(); sync(); } }, no: 'Später entscheiden' });
     error = 'Dropbox hat einen anderen Stand als dieses Gerät. Tippe auf „Jetzt abgleichen“.';
   };
@@ -154,7 +156,8 @@ const Cloud = (() => {
   $('cloud-connect').addEventListener('click', connect);
   $('cloud-now').addEventListener('click', sync);
   $('cloud-off').addEventListener('click', disconnect);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  // Beim Verlassen der App sofort sichern, falls noch etwas offen ist
+  document.addEventListener('visibilitychange', () => { if (!document.hidden || (st && st.dirty)) sync(); });
   window.addEventListener('online', sync);
   const start = async () => { render(); await finishLogin(); render(); await sync(); };
   return { changed, start, render, on: () => !!st };

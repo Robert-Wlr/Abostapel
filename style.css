@@ -194,3 +194,4 @@ dialog h2 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhe
 .hex input { width: 130px; margin: 0; }
 #color-ok { position: sticky; bottom: 0; box-shadow: 0 0 0 8px var(--bg); }
 @media (max-height: 700px) { .pad { height: 120px; margin: 14px 0 10px; } }
+.last { margin-top: 6px; font-size: 14px; font-weight: 700; }
