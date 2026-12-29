@@ -71,9 +71,14 @@ const Cloud = (() => {
   /* Datei */
   const call = async (url, headers, body) => {
     const res = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), ...headers }, body });
-    if (res.status === 401) { st.at = ''; save(); throw Object.assign(new Error('login'), { login: false }); }
     if (res.status === 409) return null;
-    if (!res.ok) throw new Error(String(res.status));
+    if (!res.ok) {
+      const why = await res.text().catch(() => ''), scope = /required[ _]scope\W+([a-z_.]+)/i.exec(why);
+      if (res.status === 401) { st.at = ''; save(); }
+      // Fehlt der Dropbox-App eine Berechtigung, kommt je nach Fall 400 oder 401 zurück
+      if (scope || /missing_scope/.test(why)) throw Object.assign(new Error('scope'), { scope: scope ? scope[1].replace(/\.$/, '') : '' });
+      throw Object.assign(new Error('http'), { status: res.status, why: why.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) });
+    }
     return res;
   };
   const meta = async () => { const r = await call('https://api.dropboxapi.com/2/files/get_metadata', { 'Content-Type': 'application/json' }, JSON.stringify({ path: CONFIG.dropboxFile })); return r && r.json(); };
@@ -132,7 +137,8 @@ const Cloud = (() => {
     render();
     try { await syncOnce(); needLogin = false; } catch (e) {
       if (e.login) { needLogin = true; error = 'Deine Dropbox-Anmeldung ist abgelaufen. Deine Abos sind auf diesem Gerät gespeichert.'; }
-      else error = e.message === 'format' ? 'Die Datei in Dropbox lässt sich nicht lesen. Sie wurde nicht verändert.' : e.message === 'voll' ? 'Der Speicher auf diesem Gerät ist voll.' : 'Dropbox ist gerade nicht erreichbar. Deine Abos sind auf diesem Gerät gespeichert.';
+      else if (e.message === 'scope') { needLogin = true; error = 'Deiner Dropbox-App fehlt eine Berechtigung' + (e.scope ? ' (' + e.scope + ')' : '') + '. Setze im Reiter „Permissions“ die Haken bei files.content.write und files.content.read, drücke „Submit“ und tippe dann hier auf „Neu anmelden“. Deine Abos sind auf diesem Gerät gespeichert.'; }
+      else error = e.message === 'http' ? 'Dropbox lehnt die Anfrage ab (Fehler ' + e.status + (e.why ? ': ' + e.why : '') + '). Deine Abos sind auf diesem Gerät gespeichert.' : e.message === 'format' ? 'Die Datei in Dropbox lässt sich nicht lesen. Sie wurde nicht verändert.' : e.message === 'voll' ? 'Der Speicher auf diesem Gerät ist voll.' : 'Dropbox ist gerade nicht erreichbar. Deine Abos sind auf diesem Gerät gespeichert.';
     }
     busy = false;
     render();
